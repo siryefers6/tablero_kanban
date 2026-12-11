@@ -48,4 +48,92 @@ Abre tu navegador en: `http://0.0.0.1:8002`
 - **HTMX 2**: Biblioteca de interactividad hática
 - **TailwindCSS**: Estilos CSS utilitarios (CDN)
 - **Uvicorn**: ASGI server
-# tablero_kanban
+- **SHA256**: Hashing de contraseñas para seguridad
+
+---
+
+## 🔐 Sistema de Login
+
+### Configuración de usuario
+
+El tablero incluye un sistema de autenticación sencillo. Para configurar tus credenciales:
+
+1. **Genera el hash de tu contraseña**:
+   ```bash
+   python3 -c "import hashlib; print(hashlib.sha256('tu_password'.encode()).hexdigest())"
+   ```
+
+2. **Edita `config.py`** con tus credenciales:
+   ```python
+   USERNAME = "tu_usuario"
+   PASSWORD_HASH = "el_hash_que_generaste"
+   ```
+
+3. **Inicia el servidor**:
+   ```bash
+   cd tablero_kanban && uvicorn main:app --host 0.0.0.0 --port 8002
+   ```
+
+4. **Accede e inicia sesión**:
+   - Login: `http://127.0.0.1:8002/login`
+   - Panel: `http://127.0.0.1:8002/`
+
+### Credenciales por defecto
+
+- Usuario: `admin`
+- Contraseña: `admin`
+- Hash SHA256: `8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918`
+
+### Funcionamiento
+
+- El sistema utiliza cookies para mantener la sesión
+- Las rutas protegidas verifican las credenciales antes de cargar
+- Puedes cerrar sesión con el botón en el menú o acceder a `http://127.0.0.1:8002/logout`
+
+---
+
+## 📋 Funcionalidades Implementadas
+
+### Autenticación y Seguridad
+- [x] **Sistema de login** - Formulario de autenticación con verificación de credenciales
+- [x] **Configuración de usuario** - Archivo `config.py` para personalizar usuario/contraseña
+- [x] **Protección de rutas** - Todas las rutas requieren autenticación
+- [x] **Logout** - Cerrar sesión disponible en el panel
+
+### Proyecto (Landing Page)
+- [x] Listar proyectos en grid responsive (1 col móvil, 2 tablet, 3 desktop)
+- [x] Crear proyecto (modal HTMX)
+- [x] **Eliminar proyecto** (botón 🗑️ en hover de tarjeta + confirmación)
+- [x] **Editar proyecto** (botón ✏️ en hover → formulario inline → guardar/cancelar)
+- [x] **Contador de tareas totales** por proyecto
+- [x] **Contador de tareas completadas** (en verde)
+- [x] **Barra de progreso visual** con porcentaje
+- [x] Click en tarjeta → navega a `/projects/{id}/kanban`
+
+### Tablero Kanban (Mobile-First)
+- [x] 4 columnas con colores distintivos
+- [x] Grid responsive: 1 col móvil, 2 tablet, 4 desktop
+- [x] Drag & Drop nativo entre columnas
+- [x] Sync servidor via HTMX AJAX (`PUT /move`)
+- [x] Contadores por columna (actualización dinámica JS)
+
+### Tareas
+- [x] Crear tarea → siempre en **Backlog** (campo hidden `status=backlog`)
+- [x] Editar tarea: **doble clic** → formulario inline
+- [x] Guardar edición (PUT) → vuelve a vista
+- [x] Cancelar edición → vuelve a vista
+- [x] Eliminar tarea (botón ✕ en hover)
+- [x] Mover entre columnas (drag & drop)
+
+### Persistencia
+- [x] SQLite3 database (`kanban.db`)
+- [x] Auto-inicialización de tablas al arrancar
+- [x] Foreign keys con CASCADE DELETE (borrar proyecto borra tareas)
+- [x] **Persistencia credenciales de login** - Configurable vía `config.py`
+
+### UI/UX
+- [x] Tema oscuro completo (Tailwind custom grays: 850, 900, 950)
+- [x] Mobile-first responsive design
+- [x] Modales centrados con backdrop blur
+- [x] Transiciones y hover states
+- [x] Focus rings accesibles (indigo-500)

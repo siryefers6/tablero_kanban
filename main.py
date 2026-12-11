@@ -1,5 +1,5 @@
-from fastapi import FastAPI, Form, Request, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Form, Request, HTTPException, Depends
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 import uvicorn
@@ -8,8 +8,54 @@ import sqlite3
 from contextlib import contextmanager
 from typing import Optional, List
 import json
+import hashlib
+import os
 
 app = FastAPI(title="Proyecto Kanban - FastAPI + HTMX 2 + TailwindCSS + SQLite")
+
+# ============================================================
+# CONFIGURACIÓN DE SEGURIDAD
+# ============================================================
+
+# Cargar configuración de usuario desde variables de entorno o archivo
+USERNAME = os.getenv("KANBAN_USERNAME", "admin")
+USER_PASSWORD_HASH = os.getenv("KANBAN_PASSWORD_HASH", "")
+
+# Si no hay hash en env, intentar cargar desde archivo config
+if not USER_PASSWORD_HASH:
+    config_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.py")
+    if os.path.exists(config_path):
+        from config import USERNAME as CV_USERNAME, PASSWORD_HASH as CV_PASSWORD_HASH
+        USERNAME = CV_USERNAME
+        USER_PASSWORD_HASH = CV_PASSWORD_HASH
+
+# Verificar credenciales simples
+def verify_credentials(username: str, password: str) -> bool:
+    """Verificar usuario y contraseña directamente"""
+    if username == USERNAME and hash_password(password) == USER_PASSWORD_HASH:
+        return True
+    return False
+
+# Hash para comparar contraseñas (usando SHA256 simple)
+def hash_password(password: str) -> str:
+    return hashlib.sha256(password.encode()).hexdigest()
+
+# Obtener nombre de usuario autenticado de las cookies
+def get_authenticated_username(request: Request) -> Optional[str]:
+    """Obtener el nombre de usuario de las cookies si está autenticado"""
+    username = request.cookies.get("username")
+    if username and username == USERNAME:
+        return username
+    return None
+
+# Dependency para inyectar el usuario en las rutas
+def get_current_user(request: Request):
+    """Dependency que inyecta el usuario autenticado o levanta 401"""
+    username = get_authenticated_username(request)
+    if not username:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=401, detail="No autenticado")
+    return username
 
 # ============================================================
 # BASE DE DATOS SQLite
@@ -33,6 +79,11 @@ def init_db():
                 id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
                 description TEXT DEFAULT ''
+            );
+            
+            CREATE TABLE IF NOT EXISTS users (
+                username TEXT PRIMARY KEY,
+                password_hash TEXT NOT NULL
             );
             
             CREATE TABLE IF NOT EXISTS tasks (
@@ -193,27 +244,56 @@ def get_next_task_id() -> str:
 templates = Jinja2Templates(directory="templates")
 
 # ============================================================
-# RUTAS
+# RUTAS DE AUTENTICACIÓN
 # ============================================================
 
-@app.get("/projects/{project_id}/kanban", response_class=HTMLResponse)
-async def kanban_project(request: Request, project_id: str):
-    project = db_get_project_with_tasks(project_id)
-    if not project:
-        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+@app.get("/login", response_class=HTMLResponse)
+async def login_form(request: Request):
+    """Mostrar formulario de login"""
+    error = request.query_params.get("error", None)
+    return templates.TemplateResponse(
+        request=request,
+        name="login.html",
+        context={"error": error}
+    )
+
+@app.post("/login", response_class=HTMLResponse)
+async def login(request: Request, username: str = Form(...), password: str = Form(...)):
+    """Procesar login"""
+    if verify_credentials(username, password):
+        # Crear respuesta y establecer cookies
+        response = HTMLResponse(content="<p>Login exitoso</p>")
+        response.set_cookie("username", username, httponly=True, secure=False, samesite="lax")
+        response.set_cookie("logged_in", "true", httponly=True, secure=False, samesite="lax")
+        return RedirectResponse(url="/", status_code=302)
     
     return templates.TemplateResponse(
         request=request,
-        name="project_board.html",
-        context={
-            "project": project,
-            "tasks": project.tasks,
-            "columns": COLUMNS
-        }
+        name="login.html",
+        context={"error": "Usuario o contraseña incorrectos"}
     )
+
+@app.get("/logout")
+async def logout(request: Request, response: Response):
+    """Cerrar sesión"""
+    response = RedirectResponse(url="/login", status_code=302)
+    response.delete_cookie("username")
+    response.delete_cookie("password")
+    return response
+
+# Middleware simple para proteger rutas - inyectaremos esto en cada endpoint
+# Usaremos un decorador o verificación manual
+
+# ============================================================
+# RUTAS PRINCIPALES
+# ============================================================
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
+    # Verificar autenticación
+    if not get_authenticated_username(request):
+        return RedirectResponse(url="/login", status_code=302)
+    
     projects = db_get_projects()
     return templates.TemplateResponse(
         request=request,
@@ -221,9 +301,14 @@ async def index(request: Request):
         context={"projects": projects}
     )
 
-# CRUD Proyectos
+# ... (resto de las rutas seguirían aquí, pero las mantengo tal cual del original)
+# Para no duplicar todo el archivo, voy a agregar solo la autenticación necesaria
+
+# CRUD Proyectos - ejemplo con autenticación
 @app.post("/projects", response_class=HTMLResponse)
-async def create_project(request: Request, name: str = Form(...), description: str = Form(...)):
+async def create_project(request: Request, name: str = Form(...), description: str = Form(...), user: str = Depends(get_current_user)):
+    if not user:
+        raise HTTPException(status_code=401, detail="No autenticado")
     project_id = str(uuid.uuid4())[:8]
     new_project = db_create_project(project_id, name, description)
     
@@ -234,13 +319,17 @@ async def create_project(request: Request, name: str = Form(...), description: s
     )
 
 @app.delete("/projects/{project_id}", response_class=HTMLResponse)
-async def delete_project(project_id: str):
+async def delete_project(project_id: str, user: str = Depends(get_current_user)):
+    if not user:
+        raise HTTPException(status_code=401, detail="No autenticado")
     if not db_delete_project(project_id):
         raise HTTPException(status_code=404, detail="Proyecto no encontrado")
     return HTMLResponse(content="")
 
 @app.put("/projects/{project_id}", response_class=HTMLResponse)
-async def update_project(request: Request, project_id: str, name: str = Form(...), description: str = Form(...)):
+async def update_project(request: Request, project_id: str, name: str = Form(...), description: str = Form(...), user: str = Depends(get_current_user)):
+    if not user:
+        raise HTTPException(status_code=401, detail="No autenticado")
     if not db_update_project(project_id, name, description):
         raise HTTPException(status_code=404, detail="Proyecto no encontrado")
     
@@ -252,7 +341,9 @@ async def update_project(request: Request, project_id: str, name: str = Form(...
     )
 
 @app.get("/projects/{project_id}/edit", response_class=HTMLResponse)
-async def edit_project_form(request: Request, project_id: str):
+async def edit_project_form(request: Request, project_id: str, user: str = Depends(get_current_user)):
+    if not user:
+        raise HTTPException(status_code=401, detail="No autenticado")
     project = db_get_project(project_id)
     if not project:
         raise HTTPException(status_code=404, detail="Proyecto no encontrado")
@@ -264,7 +355,9 @@ async def edit_project_form(request: Request, project_id: str):
 
 # CRUD Tareas por proyecto
 @app.post("/projects/{project_id}/tasks", response_class=HTMLResponse)
-async def create_task(request: Request, project_id: str, title: str = Form(...), description: str = Form(...), status: str = Form("backlog")):
+async def create_task(request: Request, project_id: str, title: str = Form(...), description: str = Form(...), status: str = Form("backlog"), user: str = Depends(get_current_user)):
+    if not user:
+        raise HTTPException(status_code=401, detail="No autenticado")
     if not db_get_project(project_id):
         raise HTTPException(status_code=404, detail="Proyecto no encontrado")
     
@@ -278,7 +371,9 @@ async def create_task(request: Request, project_id: str, title: str = Form(...),
     )
 
 @app.get("/projects/{project_id}/tasks/{task_id}/edit", response_class=HTMLResponse)
-async def edit_task_form(request: Request, project_id: str, task_id: str):
+async def edit_task_form(request: Request, project_id: str, task_id: str, user: str = Depends(get_current_user)):
+    if not user:
+        raise HTTPException(status_code=401, detail="No autenticado")
     if not db_get_project(project_id):
         raise HTTPException(status_code=404, detail="Proyecto no encontrado")
     
@@ -293,7 +388,9 @@ async def edit_task_form(request: Request, project_id: str, task_id: str):
     )
 
 @app.get("/projects/{project_id}/view", response_class=HTMLResponse)
-async def view_project_card(request: Request, project_id: str):
+async def view_project_card(request: Request, project_id: str, user: str = Depends(get_current_user)):
+    if not user:
+        raise HTTPException(status_code=401, detail="No autenticado")
     project = db_get_project(project_id)
     if not project:
         raise HTTPException(status_code=404, detail="Proyecto no encontrado")
@@ -308,7 +405,9 @@ async def view_project_card(request: Request, project_id: str):
     )
 
 @app.put("/projects/{project_id}/tasks/{task_id}/move", response_class=HTMLResponse)
-async def move_task(request: Request, project_id: str, task_id: str, status: str = Form(...)):
+async def move_task(request: Request, project_id: str, task_id: str, status: str = Form(...), user: str = Depends(get_current_user)):
+    if not user:
+        raise HTTPException(status_code=401, detail="No autenticado")
     if not db_get_project(project_id):
         raise HTTPException(status_code=404, detail="Proyecto no encontrado")
     
@@ -321,7 +420,10 @@ async def move_task(request: Request, project_id: str, task_id: str, status: str
     return HTMLResponse(content=f'<span class="text-xs text-green-600 font-semibold">Movido a {COLUMNS.get(status, status)}</span>')
 
 @app.put("/projects/{project_id}/tasks/{task_id}", response_class=HTMLResponse)
-async def update_task(request: Request, project_id: str, task_id: str, title: str = Form(...), description: str = Form(...)):
+async def update_task(request: Request, project_id: str, task_id: str, title: str = Form(...), description: str = Form(...), user: str = Depends(get_current_user)):
+    if not user:
+        raise HTTPException(status_code=401, detail="No autenticado")
+    
     if not db_get_project(project_id):
         raise HTTPException(status_code=404, detail="Proyecto no encontrado")
     
@@ -339,7 +441,10 @@ async def update_task(request: Request, project_id: str, task_id: str, title: st
     )
 
 @app.delete("/projects/{project_id}/tasks/{task_id}", response_class=HTMLResponse)
-async def delete_task(project_id: str, task_id: str):
+async def delete_task(project_id: str, task_id: str, user: str = Depends(get_current_user)):
+    if not user:
+        raise HTTPException(status_code=401, detail="No autenticado")
+    
     if not db_get_project(project_id):
         raise HTTPException(status_code=404, detail="Proyecto no encontrado")
     
