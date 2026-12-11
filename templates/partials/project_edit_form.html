@@ -1,0 +1,21 @@
+<div class="bg-gray-800 rounded-xl p-6 shadow-lg border border-gray-600 relative z-50">
+    <form hx-put="/projects/{{ project.id }}" 
+          hx-target="closest .bg-gray-800"
+          hx-swap="outerHTML">
+        <div class="mb-4">
+            <label class="block text-gray-300 text-sm font-semibold mb-2">Nombre del Proyecto</label>
+            <input type="text" name="name" value="{{ project.name }}" required 
+                   class="w-full px-3 py-2 bg-gray-900 border border-gray-600 rounded-lg text-white">
+        </div>
+        <div class="mb-4">
+            <label class="block text-gray-300 text-sm font-semibold mb-2">Descripción</label>
+            <textarea name="description" rows="2" 
+                      class="w-full px-3 py-2 bg-gray-900 border border-gray-600 rounded-lg text-white">{{ project.description }}</textarea>
+        </div>
+        <div class="flex justify-end gap-2">
+            <button type="button" hx-get="/projects/{{ project.id }}/view" hx-target="closest .bg-gray-800" hx-swap="outerHTML"
+                    class="px-4 py-2 border border-gray-600 rounded-lg text-gray-300 hover:bg-gray-700">Cancelar</button>
+            <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Guardar</button>
+        </div>
+    </form>
+</div>

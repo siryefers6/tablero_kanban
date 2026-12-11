@@ -1,0 +1,27 @@
+<div id="task-{{ task.id }}" 
+     class="task-card bg-gray-800 p-4 rounded-lg shadow cursor-grab active:cursor-grabbing hover:shadow-lg hover:ring-2 hover:ring-indigo-500 target:shadow-none transition-all duration-200 group border border-gray-700"
+     draggable="true" 
+     ondragstart="handleDragStart(event)" 
+     ondragend="handleDragEnd(event)">
+    
+    <!-- View Mode -->
+    <div hx-get="/projects/{{ project_id }}/tasks/{{ task.id }}/edit"
+         hx-trigger="dblclick"
+         hx-target="#task-{{ task.id }}"
+         hx-swap="outerHTML">
+        <div class="flex justify-between items-start mb-2">
+            <h3 class="font-bold text-white text-md group-hover:text-indigo-400 transition cursor-pointer" title="Doble clic para editar">{{ task.title }}</h3>
+            <button hx-delete="/projects/{{ project_id }}/tasks/{{ task.id }}" 
+                    hx-target="#task-{{ task.id }}" 
+                    hx-swap="outerHTML" 
+                    hx-on::after-request="updateCounts()"
+                    class="text-gray-500 hover:text-red-400 font-semibold text-sm transition hover:scale-110 opacity-0 group-hover:opacity-100 transition-opacity">
+                ✕
+            </button>
+        </div>
+        <p class="text-gray-400 text-sm mb-3 cursor-pointer" title="Doble clic para editar">{{ task.description }}</p>
+        <div class="flex items-center justify-between text-xs text-gray-600 dark:text-gray-500">
+            <span>ID: #{{ task.id }}</span>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,47 @@
+<div class="bg-gray-800 rounded-xl p-6 shadow-lg hover:shadow-xl transition-all duration-200 border border-gray-700 relative">
+    <!-- 3-dot menu -->
+    <div class="absolute top-2 right-2">
+        <div class="relative inline-block text-left" id="project-menu-{{ project.id }}">
+            <button type="button" class="inline-flex p-2 text-gray-500 hover:text-white hover:bg-gray-700 rounded-lg transition" aria-haspopup="true" aria-expanded="false">
+                <i class="fas fa-ellipsis-v text-lg"></i>
+            </button>
+            <div class="hidden absolute right-0 mt-1 w-36 bg-gray-850 rounded-lg shadow-lg border border-gray-700 py-1 z-10" id="project-dropdown-{{ project.id }}">
+                <button hx-get="/projects/{{ project.id }}/edit" hx-target="closest .bg-gray-800" hx-swap="outerHTML"
+                        class="block w-full text-left px-4 py-2 text-gray-300 hover:bg-gray-700 hover:text-white flex items-center gap-2">
+                    <i class="fas fa-edit text-sm"></i> Editar
+                </button>
+                <button hx-delete="/projects/{{ project.id }}" hx-target="closest .bg-gray-800" hx-swap="outerHTML" hx-confirm="¿Seguro que deseas eliminar este proyecto?"
+                        class="block w-full text-left px-4 py-2 text-gray-300 hover:bg-gray-700 hover:text-red-400 flex items-center gap-2">
+                    <i class="fas fa-trash text-sm"></i> Eliminar
+                </button>
+            </div>
+        </div>
+    </div>
+    <a href="/projects/{{ project.id }}/kanban" class="block">
+        <h2 class="text-xl font-bold text-white mb-2 hover:text-indigo-400 transition">{{ project.name }}</h2>
+        <p class="text-gray-400 text-sm mb-4 line-clamp-2">{{ project.description }}</p>
+        
+        <!-- Task Counter & Progress -->
+        {% set total_tasks = project.tasks | length if project.tasks is defined else 0 %}
+        {% set done_tasks = project.tasks | selectattr('status', 'equalto', 'done') | list | length if project.tasks is defined else 0 %}
+        {% set progress = (done_tasks / total_tasks * 100) | int if total_tasks > 0 else 0 %}
+        
+        <div class="space-y-2 mb-4">
+            <div class="flex items-center justify-between text-xs text-gray-400">
+                <span>Tareas: {{ total_tasks }}</span>
+                <span class="text-green-400 font-semibold">{{ done_tasks }} completadas</span>
+            </div>
+            <div class="w-full bg-gray-700 rounded-full h-2 overflow-hidden">
+                <div class="bg-green-500 h-full rounded-full transition-all duration-500" style="width: {{ progress }}%"></div>
+            </div>
+            <div class="flex justify-between text-xs text-gray-500">
+                <span>Progreso</span>
+                <span class="font-semibold text-green-400">{{ progress }}%</span>
+            </div>
+        </div>
+        
+        <div class="flex items-center justify-between text-xs text-gray-500">
+            <span>Proyecto #{{ project.id }}</span>
+        </div>
+    </a>
+</div>

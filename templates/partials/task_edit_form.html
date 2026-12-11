@@ -1,0 +1,46 @@
+<div id="task-{{ task.id }}" 
+     class="task-card bg-gray-800 p-4 rounded-lg shadow cursor-grab active:cursor-grabbing hover:shadow-lg hover:ring-2 hover:ring-indigo-500 target:shadow-none transition-all duration-200 group border border-indigo-500 ring-2 ring-indigo-500"
+     draggable="true" 
+     ondragstart="handleDragStart(event)" 
+     ondragend="handleDragEnd(event)">
+    
+    <form hx-put="/projects/{{ project_id }}/tasks/{{ task.id }}" 
+          hx-target="#task-{{ task.id }}" 
+          hx-swap="outerHTML"
+          hx-on::after-request="updateCounts()"
+          class="space-y-3">
+        
+        <div>
+            <label class="block text-xs text-gray-400 mb-1">Título</label>
+            <input type="text" 
+                   name="title" 
+                   value="{{ task.title }}" 
+                   required
+                   autofocus
+                   class="w-full px-3 py-2 bg-gray-900 border border-indigo-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-white placeholder-gray-500"
+                   onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();this.form.requestSubmit();}">
+        </div>
+        
+        <div>
+            <label class="block text-xs text-gray-400 mb-1">Descripción</label>
+            <textarea name="description" 
+                      rows="3" 
+                      class="w-full px-3 py-2 bg-gray-900 border border-indigo-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-white placeholder-gray-500 resize-none"
+                      onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();this.form.requestSubmit();}">{{ task.description }}</textarea>
+        </div>
+        
+        <div class="flex justify-end gap-2 pt-2 border-t border-gray-700">
+            <button type="button" 
+                    hx-get="/projects/{{ project_id }}/tasks/{{ task.id }}/view" 
+                    hx-target="#task-{{ task.id }}" 
+                    hx-swap="outerHTML"
+                    class="px-3 py-1.5 text-xs border border-gray-600 rounded-lg text-gray-300 hover:bg-gray-700 hover:text-white transition">
+                Cancelar
+            </button>
+            <button type="submit" 
+                    class="px-3 py-1.5 text-xs bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition shadow-lg shadow-indigo-500/30">
+                Guardar
+            </button>
+        </div>
+    </form>
+</div>
